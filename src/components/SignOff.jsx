@@ -5,8 +5,8 @@ import {
 import { signoffState, diffSnapshots, hasChanges, draftLabel } from '../lib/signoff.js';
 import SnapshotView from './SnapshotView.jsx';
 
-// Sign-off of the AS-IS in Review (B12): status, submit to an approver, what changed
-// since the last approved version, and the history.
+// Sign-off of the AS-IS or TO-BE in Map (B12): status, submit to the business process
+// owner, what changed since the last approved version, and the history.
 
 const fill = (s, vars) => Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, v ?? ''), s);
 const fmtDate = (d, lang) => (d ? new Date(d).toLocaleDateString(lang === 'da' ? 'da-DK' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -27,11 +27,12 @@ function errorText(err, t) {
   return t.soErrGeneric;
 }
 
-export default function SignOff({ token, flowId, snapshot, lang, t, onVersions }) {
+export default function SignOff({ token, flowId, variant = 'as-is', snapshot, lang, t, onVersions, ownerName = '', ownerEmail = '', onOwnerEmail }) {
+  const label = variant === 'to-be' ? 'TO-BE' : 'AS-IS';
   const [versions, setVersions] = useState(null);
   const [approvedSnap, setApprovedSnap] = useState(null);
   const [form, setForm] = useState(false);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(ownerEmail || '');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(null);
   const [message, setMessage] = useState(null);
@@ -43,7 +44,7 @@ export default function SignOff({ token, flowId, snapshot, lang, t, onVersions }
       const list = await listVersions(token, flowId);
       setVersions(list);
       onVersions?.(list);
-      const { approved } = signoffState(list);
+      const { approved } = signoffState(list, variant);
       setApprovedSnap(approved ? (await getVersion(token, approved.id)).snapshot : null);
     } catch {
       setVersions([]);
@@ -54,9 +55,10 @@ export default function SignOff({ token, flowId, snapshot, lang, t, onVersions }
   useEffect(() => {
     setVersions(null); setApprovedSnap(null); setForm(false); setMessage(null); setOpened(null);
     if (token && flowId) load();
-  }, [token, flowId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [token, flowId, variant]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const state = useMemo(() => signoffState(versions || []), [versions]);
+  const state = useMemo(() => signoffState(versions || [], variant), [versions, variant]);
+  const mine = useMemo(() => (versions || []).filter(v => (v.variant || 'as-is') === variant), [versions, variant]);
   const diff = useMemo(() => (approvedSnap ? diffSnapshots(approvedSnap, snapshot) : null), [approvedSnap, snapshot]);
   const changed = hasChanges(diff);
 
@@ -70,7 +72,8 @@ export default function SignOff({ token, flowId, snapshot, lang, t, onVersions }
   async function send() {
     setBusy('send'); setMessage(null);
     try {
-      await submitSignoff(token, flowId, { approverEmail: email, note, snapshot, lang });
+      await submitSignoff(token, flowId, { approverEmail: email, note, snapshot, lang, variant });
+      if (email.trim().toLowerCase() !== (ownerEmail || '').trim().toLowerCase()) onOwnerEmail?.(email.trim());
       setForm(false); setNote('');
       await load();
     } catch (err) {
@@ -99,10 +102,10 @@ export default function SignOff({ token, flowId, snapshot, lang, t, onVersions }
   return (
     <div data-testid="signoff" className="border border-line rounded-lg p-3.5 bg-white">
       <div className="flex items-center justify-between gap-3">
-        <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.soTitle}</label>
-        {versions.length > 0 && (
+        <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{fill(t.soTitle, { variant: label })}</label>
+        {mine.length > 0 && (
           <button onClick={() => setShowHistory(h => !h)} className="text-[12px] text-mid hover:text-ink underline underline-offset-2">
-            {showHistory ? t.soHideHistory : `${t.soHistory} (${versions.length})`}
+            {showHistory ? t.soHideHistory : `${t.soHistory} (${mine.length})`}
           </button>
         )}
       </div>
@@ -111,7 +114,8 @@ export default function SignOff({ token, flowId, snapshot, lang, t, onVersions }
         {!approved && !pending && !rejectedIsLatest && (
           <>
             <p>{t.soNone}</p>
-            <p className="text-[13px] text-mid">{t.soNoneHint}</p>
+            <p className="text-[13px] text-mid">{fill(t.soNoneHint, { variant: label })}</p>
+            {ownerName && <p className="text-[13px] text-mid">{fill(t.soOwnerIs, { name: ownerName })}</p>}
           </>
         )}
 
@@ -157,7 +161,7 @@ export default function SignOff({ token, flowId, snapshot, lang, t, onVersions }
         )}
 
         {canSubmit && !form && (
-          <button className={btn} onClick={() => setForm(true)}>
+          <button className={btn} onClick={() => { setEmail(ownerEmail || ''); setForm(true); }}>
             {approved ? fill(t.soSubmitNew, { v: nextV }) : t.soSubmit}
           </button>
         )}
@@ -186,7 +190,7 @@ export default function SignOff({ token, flowId, snapshot, lang, t, onVersions }
 
       {showHistory && (
         <ol className="mt-3 border-t border-line">
-          {versions.map(v => (
+          {mine.map(v => (
             <li key={v.id} className="py-2 border-b border-line text-[13px] flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
               <span className="font-medium tabular-nums w-10">v{v.version}</span>
               <span className={`px-2 rounded-full border text-[11px] ${STATUS_STYLE[v.status] || ''}`}>{t.soStatus[v.status] || v.status}</span>

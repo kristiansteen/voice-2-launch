@@ -30,7 +30,9 @@ export default function ProcessCharter({ inputs = {}, onChange }) {
         <div className="px-4 pb-4 grid gap-3 sm:grid-cols-2">
           <label className="block"><span className={label}>{t.chOwner}</span>
             <input value={inputs.owner || ''} onChange={e => set({ owner: e.target.value })} placeholder={t.chOwnerPh} className={field} /></label>
-          <label className="block"><span className={label}>{t.chCustomer}</span>
+          <label className="block"><span className={label}>{t.chOwnerEmail}</span>
+            <input type="email" value={inputs.ownerEmail || ''} onChange={e => set({ ownerEmail: e.target.value })} placeholder={t.chOwnerEmailPh} className={field} /></label>
+          <label className="block sm:col-span-2"><span className={label}>{t.chCustomer}</span>
             <input value={inputs.customer || ''} onChange={e => set({ customer: e.target.value })} placeholder={t.chCustomerPh} className={field} /></label>
           <label className="block sm:col-span-2"><span className={label}>{t.bcProblem}</span>
             <textarea rows={2} value={inputs.problem || ''} onChange={e => set({ problem: e.target.value })} placeholder={t.bcProblemPh} className={`${field} resize-y`} /></label>

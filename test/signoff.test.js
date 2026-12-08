@@ -67,3 +67,27 @@ test('sign-off link survives the login redirect', () => {
   assert.equal(takePendingSignoff(storage), 'abc');
   assert.equal(takePendingSignoff(storage), null);
 });
+
+import { stepsFromParsed } from '../src/lib/signoff.js';
+
+test('state and SOP document control are per variant', () => {
+  const vs = [
+    { id: 'a', variant: 'as-is', status: 'approved', version: '1.0', submittedAt: '2026-12-01', decidedAt: '2026-12-02T00:00:00Z', decidedBy: { name: 'A' } },
+    { id: 'b', variant: 'to-be', status: 'pending', version: '1.0', submittedAt: '2026-12-03' },
+    { id: 'c', status: 'approved', version: '2.0', submittedAt: '2026-12-04', decidedAt: '2026-12-05T00:00:00Z', decidedBy: { name: 'Old' } },
+  ];
+  assert.equal(signoffState(vs, 'as-is').approved.id, 'c', 'rows without a variant are AS-IS');
+  assert.equal(signoffState(vs, 'to-be').approved, null);
+  assert.equal(signoffState(vs, 'to-be').pending.id, 'b');
+  assert.equal(docControl(vs, 'to-be'), null);
+  assert.equal(docControl(vs, 'as-is').version, 'v2.0');
+});
+
+test('TO-BE steps come from the diagram, with the role name as performer', () => {
+  const parsed = {
+    roles: [{ id: 'role_1', name: 'AP clerk' }],
+    activities: [{ id: 'act_1', name: 'Match invoice', performer: 'role_1' }, { id: 'act_2', name: 'Pay', performer: null }],
+  };
+  assert.deepEqual(stepsFromParsed(parsed), [{ name: 'Match invoice', performer: 'AP clerk' }, { name: 'Pay', performer: '' }]);
+  assert.deepEqual(stepsFromParsed(null), []);
+});

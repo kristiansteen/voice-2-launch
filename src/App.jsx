@@ -16,7 +16,7 @@ import { versionsForFlow, planRoundAdoption } from './lib/shareRound.js';
 import { suggestionToOverrides, buildRaci } from './lib/raci.js';
 import SignOff from './components/SignOff.jsx';
 import SignOffReview from './components/SignOffReview.jsx';
-import { SIGNOFF_PARAM, readSignoffFromSearch, rememberSignoff, takePendingSignoff, buildSnapshot, docControl } from './lib/signoff.js';
+import { SIGNOFF_PARAM, readSignoffFromSearch, rememberSignoff, takePendingSignoff, buildSnapshot, stepsFromParsed } from './lib/signoff.js';
 
 // AS-IS rounds need the online backend; the offline build hides them
 const ROUNDS_ENABLED = import.meta.env.VITE_OFFLINE !== 'true';
@@ -609,14 +609,14 @@ export default function App() {
     [asIsParsed, parsed, asIsMetrics, toBeParsed, toBeMetrics, businessCaseInputs],
   );
 
-  // What gets signed off (B12): the AS-IS description, diagram and RACI
-  const signoffSnapshot = useMemo(() => buildSnapshot({
-    processName: parsed?.process_name || processDescription?.process_name || '',
-    description: processDescription,
-    parsed: asIsParsed || parsed,
-    xml: asIsXml || xml,
-    raci,
-  }), [parsed, processDescription, asIsParsed, asIsXml, xml, raci]);
+  // What gets signed off (B12): the AS-IS description, diagram and RACI; the TO-BE diagram
+  const signoffName = parsed?.process_name || processDescription?.process_name || '';
+  const asIsSnapshot = useMemo(() => buildSnapshot({
+    processName: signoffName, description: processDescription, parsed: asIsParsed || parsed, xml: asIsXml || xml, raci,
+  }), [signoffName, processDescription, asIsParsed, asIsXml, xml, raci, parsed]);
+  const toBeSnapshot = useMemo(() => (toBeXml ? buildSnapshot({
+    processName: signoffName, description: { steps: stepsFromParsed(toBeParsed) }, parsed: toBeParsed, xml: toBeXml,
+  }) : null), [signoffName, toBeParsed, toBeXml]);
 
   // ── Auto-save current flow whenever key state changes ─────────────
   useEffect(() => {
@@ -1583,9 +1583,6 @@ export default function App() {
               raci={raci}
               onRaciChange={setRaci}
               onSuggestRaci={handleSuggestRaci}
-              signoff={ROUNDS_ENABLED && vimplToken && currentFlowId && !isDemoFlow ? (
-                <SignOff token={vimplToken} flowId={currentFlowId} snapshot={signoffSnapshot} lang={lang} t={t} onVersions={setSignoffVersions} />
-              ) : null}
             />
           </PanelShell>
           {activePanel !== 2 && <div className="absolute inset-0 bg-slate-100/20 pointer-events-none" />}
@@ -1596,7 +1593,22 @@ export default function App() {
           <PanelShell wide>
             <DiagramPanel
               raciTable={processDescription?.steps?.length ? buildRaci(processDescription, raci) : null}
-              docControl={docControl(signoffVersions)}
+              signoffVersions={signoffVersions}
+              renderSignoff={ROUNDS_ENABLED && vimplToken && currentFlowId && !isDemoFlow ? (variant => (
+                <SignOff
+                  key={variant}
+                  token={vimplToken}
+                  flowId={currentFlowId}
+                  variant={variant}
+                  snapshot={variant === 'to-be' ? toBeSnapshot : asIsSnapshot}
+                  lang={lang}
+                  t={t}
+                  onVersions={setSignoffVersions}
+                  ownerName={businessCaseInputs?.owner || ''}
+                  ownerEmail={businessCaseInputs?.ownerEmail || ''}
+                  onOwnerEmail={email => setBusinessCaseInputs(prev => ({ ...(prev || {}), ownerEmail: email }))}
+                />
+              )) : null}
               flowId={currentFlowId}
               isDemo={isDemoFlow}
               xml={xml}

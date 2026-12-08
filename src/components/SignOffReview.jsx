@@ -35,6 +35,7 @@ export default function SignOffReview({ token, reviewToken, t, onDone }) {
   }
 
   const submitter = data ? (data.submittedBy?.name || data.submittedBy?.email) : '';
+  const variantLabel = data?.variant === 'to-be' ? 'TO-BE' : 'AS-IS';
   const shell = children => (
     <div className="min-h-screen bg-paper">
       <header className="border-b border-line px-6 py-4 flex items-center justify-between">
@@ -56,8 +57,8 @@ export default function SignOffReview({ token, reviewToken, t, onDone }) {
   return shell(
     <>
       <p className="text-xs font-semibold text-mid uppercase tracking-wide">{t.soReviewTitle}</p>
-      <h1 className="text-3xl font-medium tracking-tight mt-1">{data.processName} <span className="text-mid">v{data.version}</span></h1>
-      <p className="mt-3 text-ink">{fill(t.soReviewAsk, { who: submitter, name: data.processName, v: data.version })}</p>
+      <h1 className="text-3xl font-medium tracking-tight mt-1">{data.processName} <span className="text-mid">{variantLabel} v{data.version}</span></h1>
+      <p className="mt-3 text-ink">{fill(t.soReviewAsk, { who: submitter, name: data.processName, v: data.version, variant: variantLabel })}</p>
       {data.note && <p className="mt-3 px-3 py-2 border-l-2 border-signal bg-white text-[14px] whitespace-pre-line">{data.note}</p>}
 
       <div className="mt-6"><SnapshotView snapshot={data.snapshot} t={t} /></div>
@@ -70,7 +71,7 @@ export default function SignOffReview({ token, reviewToken, t, onDone }) {
           <p className="text-ink">{fill(t.soAlready, { status: t.soStatus[data.status] || data.status })}</p>
         ) : (
           <div className="space-y-3">
-            <p className="text-[13px] text-mid">{t.soAttest}</p>
+            <p className="text-[13px] text-mid">{data.variant === 'to-be' ? t.soAttestToBe : t.soAttest}</p>
             {rejecting ? (
               <label className="block text-[13px] text-mid">{t.soRejectHint}
                 <textarea value={comment} onChange={e => setComment(e.target.value)} rows={3} maxLength={1000} autoFocus

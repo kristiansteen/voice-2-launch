@@ -15,6 +15,7 @@ import { processTimes, formatMinutes, updateActivityMetric, updateGatewayBranch 
 import { valueSummary, valueMapFor, applySuggestions, setValueClass } from '../lib/valueAnalysis.js';
 import { suggestValueClasses } from '../services/anthropicService.js';
 import { demoValueSuggestions } from '../data/demoValue.js';
+import { docControl } from '../lib/signoff.js';
 
 // Minimal valid BPMN XML for a blank blueprint canvas
 const BLANK_BPMN = `<?xml version="1.0" encoding="UTF-8"?>
@@ -38,7 +39,8 @@ const BLANK_BPMN = `<?xml version="1.0" encoding="UTF-8"?>
 
 export default function DiagramPanel({
   raciTable = null,
-  docControl = null,
+  signoffVersions = [],
+  renderSignoff = null,
   xml, onXmlChange, bpmnLoading, processName, parsed, toBeParsed, processDescription,
   onGetImprovements, apiKey, proxyAuth, companyLogo,
   asIsXml, toBeXml, onToBeXmlChange, toBeLoading,
@@ -209,7 +211,7 @@ export default function DiagramPanel({
         companyLogo, apiKey, proxyAuth, lang, diagramSvg,
         businessCaseLine: businessCaseSummary(businessCase, lang),
         raci: raciTable,
-        docControl,
+        docControl: docControl(signoffVersions, activeTab === 'tobe' ? 'to-be' : 'as-is'),
       });
       const blob = new Blob([html], { type: 'text/html' });
       const url  = URL.createObjectURL(blob);
@@ -675,6 +677,13 @@ export default function DiagramPanel({
               {activeXml}
             </pre>
           </div>
+        </div>
+      )}
+
+      {/* ── Sign-off by the process owner, AS-IS and TO-BE (B12) ───── */}
+      {renderSignoff && (activeTab === 'asis' || activeTab === 'tobe') && (
+        <div className="px-4 pt-3 shrink-0 max-h-[40%] overflow-y-auto border-t border-gray-100">
+          {renderSignoff(activeTab === 'tobe' ? 'to-be' : 'as-is')}
         </div>
       )}
 

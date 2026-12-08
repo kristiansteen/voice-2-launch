@@ -20,6 +20,12 @@ export function buildSnapshot({ processName, description, parsed, xml, raci } = 
   };
 }
 
+/** The TO-BE has no written description; its steps are the diagram's tasks with their role. */
+export function stepsFromParsed(parsed) {
+  const roles = new Map((parsed?.roles || []).map(r => [r.id, r.name]));
+  return (parsed?.activities || []).map(a => ({ name: a.name, performer: roles.get(a.performer) || '' }));
+}
+
 const stable = v => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x)
   ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x));
 
@@ -52,9 +58,12 @@ export function hasChanges(d) {
 
 const newest = list => [...list].sort((x, y) => new Date(y.submittedAt) - new Date(x.submittedAt))[0] || null;
 
-/** Latest approved version, the open request, and the latest rejection. */
-export function signoffState(versions = []) {
-  const of = status => newest(versions.filter(v => v.status === status));
+const ofVariant = (versions, variant) => versions.filter(v => (v.variant || 'as-is') === variant);
+
+/** Latest approved version, the open request, and the latest rejection, for AS-IS or TO-BE. */
+export function signoffState(versions = [], variant = 'as-is') {
+  const mine = ofVariant(versions, variant);
+  const of = status => newest(mine.filter(v => v.status === status));
   return { approved: of('approved'), pending: of('pending'), lastRejected: of('rejected') };
 }
 
@@ -65,8 +74,8 @@ export function draftLabel(approved) {
 }
 
 /** Version, approver and effective date for the SOP's document control. */
-export function docControl(versions = []) {
-  const { approved } = signoffState(versions);
+export function docControl(versions = [], variant = 'as-is') {
+  const { approved } = signoffState(versions, variant);
   if (!approved?.decidedAt) return null;
   return {
     version: `v${approved.version}`,
