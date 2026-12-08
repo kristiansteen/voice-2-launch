@@ -36,6 +36,29 @@ function EstTag({ t }) {
   return <span className="ml-1.5 border border-dashed border-mid rounded-full px-1.5 text-[11px] text-mid align-middle">{t.dashEffEst}</span>;
 }
 
+// Small (i) next to a portfolio figure: shows how it is calculated on hover or
+// keyboard focus.
+function InfoTip({ t, info, align = 'left' }) {
+  if (!info) return null;
+  return (
+    <span className="relative inline-block align-middle ml-1.5 group">
+      <button type="button" aria-label={t.ovInfoLabel}
+        className="w-4 h-4 rounded-full border border-mid text-mid text-[10px] leading-none font-semibold inline-flex items-center justify-center hover:border-ink hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal">
+        i
+      </button>
+      <span role="tooltip"
+        className={`invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute z-30 top-6 ${align === 'right' ? 'right-0' : 'left-0'} w-80 max-w-[80vw] bg-ink text-paper rounded-md p-3.5 text-[12px] leading-snug shadow-lg text-left`}>
+        {['calc', 'assume', 'needs'].map(k => (
+          <span key={k} className="block mt-2 first:mt-0">
+            <span className="block text-[10px] uppercase tracking-wider opacity-60 mb-0.5">{t.ovInfoHeads[k]}</span>
+            {info[k]}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 function Status({ value, t }) {
   const label = { green: t.dashRagOnTrack, amber: t.dashRagAtRisk, red: t.dashRagOffTrack }[value] || t.ovStatusNone;
   return (
@@ -235,14 +258,14 @@ export default function ProcessOverview({ flows, onOpen, onUpdateRag, onDelete, 
       {/* Portfolio figures */}
       <section aria-label={t.ovPortfolio} className="grid grid-cols-2 lg:grid-cols-4 border-t border-ink">
         {[
-          [summary.netPerYear != null && !mixed ? formatMoney(summary.netPerYear, cur, lang, { compact: true }) : '—', t.ovNetPerYear, summary.basedOnEstimates && summary.netPerYear != null],
-          [summary.hours != null ? `${nf(summary.hours)} ${t.bcHourShort}` : '—', t.ovHoursFreed.replace('{fte}', summary.fte != null ? nf(summary.fte) : '—')],
-          [summary.oneOff != null && !mixed ? formatMoney(summary.oneOff, cur, lang, { compact: true }) : '—', t.ovOneOff],
-          [summary.paybackMonths != null ? t.ovMonths.replace('{n}', summary.paybackMonths) : '—', t.ovPayback],
-        ].map(([n, label, est], i) => (
+          [summary.netPerYear != null && !mixed ? formatMoney(summary.netPerYear, cur, lang, { compact: true }) : '—', t.ovNetPerYear, summary.basedOnEstimates && summary.netPerYear != null, t.ovInfoNet],
+          [summary.hours != null ? `${nf(summary.hours)} ${t.bcHourShort}` : '—', t.ovHoursFreed.replace('{fte}', summary.fte != null ? nf(summary.fte) : '—'), false, t.ovInfoHours],
+          [summary.oneOff != null && !mixed ? formatMoney(summary.oneOff, cur, lang, { compact: true }) : '—', t.ovOneOff, false, t.ovInfoOneOff],
+          [summary.paybackMonths != null ? t.ovMonths.replace('{n}', summary.paybackMonths) : '—', t.ovPayback, false, t.ovInfoPayback],
+        ].map(([n, label, est, info], i) => (
           <div key={i} className={`py-5 ${i ? 'pl-6 border-l border-line' : 'pr-6'} ${i === 2 ? 'max-lg:border-l-0 max-lg:pl-0' : ''}`}>
             <dd className="text-[40px] sm:text-[44px] font-medium tracking-[-0.035em] leading-none">{n}</dd>
-            <dt className="text-[13px] text-mid mt-1.5">{label}{est && <EstTag t={t} />}</dt>
+            <dt className="text-[13px] text-mid mt-1.5">{label}{est && <EstTag t={t} />}<InfoTip t={t} info={info} align={i === 3 ? 'right' : 'left'} /></dt>
           </div>
         ))}
       </section>
