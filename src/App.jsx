@@ -14,6 +14,9 @@ import RoundContribution from './components/RoundContribution.jsx';
 import ShareFlow from './components/ShareFlow.jsx';
 import { versionsForFlow, planRoundAdoption } from './lib/shareRound.js';
 import { suggestionToOverrides, buildRaci } from './lib/raci.js';
+import SignOff from './components/SignOff.jsx';
+import SignOffReview from './components/SignOffReview.jsx';
+import { SIGNOFF_PARAM, readSignoffFromSearch, rememberSignoff, takePendingSignoff, buildSnapshot, docControl } from './lib/signoff.js';
 
 // AS-IS rounds need the online backend; the offline build hides them
 const ROUNDS_ENABLED = import.meta.env.VITE_OFFLINE !== 'true';
@@ -162,6 +165,14 @@ export default function App() {
   // that token is ever read) or a ?code= param.
   useEffect(() => {
     // AS-IS round invite (?round=…): remember it before any login redirect drops the query string
+    // Sign-off request (?signoff=…), remembered the same way (B12)
+    const signoffToken = readSignoffFromSearch(window.location.search);
+    if (signoffToken) {
+      rememberSignoff(localStorage, signoffToken);
+      const url = new URL(window.location.href);
+      url.searchParams.delete(SIGNOFF_PARAM);
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
     const inviteToken = readInviteFromSearch(window.location.search);
     if (inviteToken) {
       rememberInvite(localStorage, inviteToken);
@@ -233,6 +244,11 @@ export default function App() {
     if (vimplToken) setPendingInvite(prev => prev || takePendingInvite(localStorage) || heldInvite(sessionStorage));
   }, [vimplToken]);
   useEffect(() => { if (pendingInvite) holdInvite(sessionStorage, pendingInvite); }, [pendingInvite]);
+  // Sign-off request opened from the approver's email (B12)
+  const [pendingSignoff, setPendingSignoff] = useState(null);
+  useEffect(() => {
+    if (vimplToken) setPendingSignoff(prev => prev || takePendingSignoff(localStorage));
+  }, [vimplToken]);
   // The rounds client refreshes an expired access token itself; keep the app's copy in step
   useEffect(() => { onTokenRefreshed(setVimplToken); return () => onTokenRefreshed(null); }, []);
   const userId = vimplUser?.id ?? null;
@@ -450,6 +466,7 @@ export default function App() {
   const [systemMap, setSystemMap] = useState({});
   // RACI choices by step and role name (B18); the performer's A/R is the default
   const [raci, setRaci] = useState({});
+  const [signoffVersions, setSignoffVersions] = useState([]);
   const [videoMap, setVideoMap] = useState({});
   const [comparisonResult, setComparisonResult] = useState(null);
   // Set when the flow was created from AS-IS round submissions: versions, disagreements, resolutions
@@ -573,6 +590,7 @@ export default function App() {
     setBusinessCaseInputs(flow.businessCase || {});
     setSystemMap(flow.systemMap || {});
     setRaci(flow.raci || {});
+    setSignoffVersions([]);
     setVideoMap(flow.videoMap || {});
     setComparisonResult(flow.comparisonResult || null);
     setRoundSnapshot(flow.roundSnapshot || null);
@@ -590,6 +608,15 @@ export default function App() {
     () => computeBusinessCase({ asIsParsed: asIsParsed || parsed, asIsMetrics, toBeParsed, toBeMetrics, inputs: businessCaseInputs }),
     [asIsParsed, parsed, asIsMetrics, toBeParsed, toBeMetrics, businessCaseInputs],
   );
+
+  // What gets signed off (B12): the AS-IS description, diagram and RACI
+  const signoffSnapshot = useMemo(() => buildSnapshot({
+    processName: parsed?.process_name || processDescription?.process_name || '',
+    description: processDescription,
+    parsed: asIsParsed || parsed,
+    xml: asIsXml || xml,
+    raci,
+  }), [parsed, processDescription, asIsParsed, asIsXml, xml, raci]);
 
   // ── Auto-save current flow whenever key state changes ─────────────
   useEffect(() => {
@@ -1273,6 +1300,19 @@ export default function App() {
     return <LoginPage onLogin={handleLogin} onSwitchToRegister={() => setAuthView('register')} />;
   }
 
+  // ── Sign-off request (opened from the approver's email) ─────────────
+  if (ROUNDS_ENABLED && vimplToken && pendingSignoff) {
+    return (
+      <SignOffReview
+        key={pendingSignoff}
+        token={vimplToken}
+        reviewToken={pendingSignoff}
+        t={t}
+        onDone={() => setPendingSignoff(null)}
+      />
+    );
+  }
+
   // ── AS-IS round contribution (opened from an invite link) ──────────
   if (ROUNDS_ENABLED && vimplToken && pendingInvite) {
     return (
@@ -1543,6 +1583,9 @@ export default function App() {
               raci={raci}
               onRaciChange={setRaci}
               onSuggestRaci={handleSuggestRaci}
+              signoff={ROUNDS_ENABLED && vimplToken && currentFlowId && !isDemoFlow ? (
+                <SignOff token={vimplToken} flowId={currentFlowId} snapshot={signoffSnapshot} lang={lang} t={t} onVersions={setSignoffVersions} />
+              ) : null}
             />
           </PanelShell>
           {activePanel !== 2 && <div className="absolute inset-0 bg-slate-100/20 pointer-events-none" />}
@@ -1553,6 +1596,7 @@ export default function App() {
           <PanelShell wide>
             <DiagramPanel
               raciTable={processDescription?.steps?.length ? buildRaci(processDescription, raci) : null}
+              docControl={docControl(signoffVersions)}
               flowId={currentFlowId}
               isDemo={isDemoFlow}
               xml={xml}

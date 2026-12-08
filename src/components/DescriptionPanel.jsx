@@ -173,7 +173,7 @@ function StepsList({ steps, onChange }) {
   );
 }
 
-export default function DescriptionPanel({ description, onDescriptionChange, onApprove, loading, canApprove, processContext, onProcessContextChange, roundSnapshot, onResolveDisagreement, charter = null, onCharterChange, raci = null, onRaciChange = null, onSuggestRaci = null }) {
+export default function DescriptionPanel({ description, onDescriptionChange, onApprove, loading, canApprove, processContext, onProcessContextChange, roundSnapshot, onResolveDisagreement, charter = null, onCharterChange, raci = null, onRaciChange = null, onSuggestRaci = null, signoff = null }) {
   const { t } = useLang();
   const [approvingBpmn, setApprovingBpmn] = useState(false);
 
@@ -221,6 +221,9 @@ export default function DescriptionPanel({ description, onDescriptionChange, onA
 
         {/* ── AS-IS round: where the combined versions disagree ─── */}
         <RoundDisagreements snapshot={roundSnapshot} onResolve={onResolveDisagreement} />
+
+        {/* ── Sign-off and version history (B12) ─────────────────── */}
+        {signoff}
 
         {/* ── Taxonomy source selector ──────────────────────────── */}
         <div className="border border-gray-100 rounded-lg overflow-hidden">

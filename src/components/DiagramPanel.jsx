@@ -38,6 +38,7 @@ const BLANK_BPMN = `<?xml version="1.0" encoding="UTF-8"?>
 
 export default function DiagramPanel({
   raciTable = null,
+  docControl = null,
   xml, onXmlChange, bpmnLoading, processName, parsed, toBeParsed, processDescription,
   onGetImprovements, apiKey, proxyAuth, companyLogo,
   asIsXml, toBeXml, onToBeXmlChange, toBeLoading,
@@ -208,6 +209,7 @@ export default function DiagramPanel({
         companyLogo, apiKey, proxyAuth, lang, diagramSvg,
         businessCaseLine: businessCaseSummary(businessCase, lang),
         raci: raciTable,
+        docControl,
       });
       const blob = new Blob([html], { type: 'text/html' });
       const url  = URL.createObjectURL(blob);

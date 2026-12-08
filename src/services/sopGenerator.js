@@ -227,7 +227,7 @@ function esc(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-export function buildSopHtml({ content = {}, parsed, processName, companyLogo, diagramSvg, lang, businessCaseLine = null, raci = null }) {
+export function buildSopHtml({ content = {}, parsed, processName, companyLogo, diagramSvg, lang, businessCaseLine = null, raci = null, docControl = null }) {
   const steps = buildSteps(parsed);
   const roles = parsed.roles || [];
   const da = isDa(lang);
@@ -632,10 +632,10 @@ export function buildSopHtml({ content = {}, parsed, processName, companyLogo, d
     <table class="control-table">
       <tr><th>${T.title}</th><td class="editable">${esc(processName)}</td></tr>
       <tr><th>${T.docId}</th><td class="editable">${esc(docId(processName))}</td></tr>
-      <tr><th>${T.version}</th><td class="editable">v1.0</td></tr>
-      <tr><th>${T.effectDate}</th><td class="editable">${isoDate()}</td></tr>
+      <tr><th>${T.version}</th><td class="editable">${docControl ? esc(docControl.version) : (da ? 'Udkast — ikke godkendt' : 'Draft — not approved')}</td></tr>
+      <tr><th>${T.effectDate}</th><td class="editable">${docControl ? esc(docControl.effectiveDate) : '—'}</td></tr>
       <tr><th>${T.author}</th><td class="editable">—</td></tr>
-      <tr><th>${T.approver}</th><td class="editable">—</td></tr>
+      <tr><th>${T.approver}</th><td class="editable">${docControl ? esc(docControl.approver) : '—'}</td></tr>
     </table>
   </div>
 
@@ -769,7 +769,7 @@ export function buildSopHtml({ content = {}, parsed, processName, companyLogo, d
 
 // ── Entry point ───────────────────────────────────────────────────────────────
 
-export async function generateSop({ parsed, processDescription, processName, companyLogo, apiKey, proxyAuth, lang, diagramSvg, businessCaseLine = null, raci = null }) {
+export async function generateSop({ parsed, processDescription, processName, companyLogo, apiKey, proxyAuth, lang, diagramSvg, businessCaseLine = null, raci = null, docControl = null }) {
   const content = await fetchNarrativeSections(parsed, processDescription, processName, apiKey, proxyAuth, lang);
-  return buildSopHtml({ content, parsed, processName, companyLogo, diagramSvg, lang, businessCaseLine, raci });
+  return buildSopHtml({ content, parsed, processName, companyLogo, diagramSvg, lang, businessCaseLine, raci, docControl });
 }

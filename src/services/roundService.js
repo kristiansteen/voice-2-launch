@@ -19,8 +19,9 @@ async function refreshAccessToken() {
   return data?.accessToken || null;
 }
 
-async function call(token, path, { method = 'GET', body } = {}) {
-  const send = t => fetch(`${BACKEND_URL}/api/v1/rounds${path}`, {
+/** Any backend API call with the refresh-once-on-401 behaviour. Also used by signoffService. */
+export async function apiRequest(token, apiPath, { method = 'GET', body } = {}) {
+  const send = t => fetch(`${BACKEND_URL}/api/v1${apiPath}`, {
     method,
     headers: authHeaders(t),
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -40,6 +41,8 @@ async function call(token, path, { method = 'GET', body } = {}) {
   }
   return data;
 }
+
+const call = (token, path, opts) => apiRequest(token, `/rounds${path}`, opts);
 
 const enc = encodeURIComponent;
 
